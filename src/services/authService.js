@@ -1,28 +1,67 @@
-import { obtenerUsuarioPorCorreo } from './usuariosService.js';
+import { api, guardarTokens, borrarTokens, obtenerTokens, ApiError } from './api.js'
 
-const CLAVE = 'huertohogar_sesion';
+// Datos mínimos del usuario conectado que la interfaz necesita (sin contraseña).
+// El token JWT se guarda aparte (ver api.js); esto solo sirve para pintar la UI
+// al recargar la página mientras el backend confirma que la sesión sigue válida.
+const CLAVE = 'huertohogar_sesion'
 
-// Devuelve true si las credenciales son correctas y guarda la sesión.
-export function iniciarSesion(correo, password) {
-  const usuario = obtenerUsuarioPorCorreo(correo);
-  if (!usuario || usuario.password !== password) return false;
-  const sesion = { correo: usuario.correo, nombre: usuario.nombre, tipo: usuario.tipo };
-  localStorage.setItem(CLAVE, JSON.stringify(sesion));
-  return true;
+function aSesion(usuario) {
+  return { correo: usuario.correo, nombre: usuario.nombre, tipo: usuario.tipo }
+}
+
+function guardarSesion(usuario) {
+  const sesion = aSesion(usuario)
+  localStorage.setItem(CLAVE, JSON.stringify(sesion))
+  return sesion
+}
+
+// Devuelve la sesión si el login fue correcto, o null si las credenciales no coinciden.
+// Otros errores (servidor apagado, etc.) se lanzan para que la pantalla los muestre.
+export async function iniciarSesion(correo, password) {
+  try {
+    const respuesta = await api.post('/v1/auth/login', { correo, password }, { auth: false })
+    guardarTokens(respuesta.accessToken, respuesta.refreshToken)
+    return guardarSesion(respuesta.usuario)
+  } catch (e) {
+    if (e instanceof ApiError && (e.estado === 401 || e.estado === 400)) return null
+    throw e
+  }
 }
 
 export function cerrarSesion() {
-  localStorage.removeItem(CLAVE);
+  localStorage.removeItem(CLAVE)
+  borrarTokens()
 }
 
+// Sesión guardada en el navegador (solo si también existen los tokens)
 export function sesionActual() {
-  const datos = localStorage.getItem(CLAVE);
-  return datos ? JSON.parse(datos) : null;
+  try {
+    const datos = localStorage.getItem(CLAVE)
+    if (!datos || !obtenerTokens()) return null
+    return JSON.parse(datos)
+  } catch {
+    return null
+  }
 }
 
-// Reemplaza a requerirRol(): ya no redirige; solo responde si hay permiso.
-// La redirección la hará un componente de ruta protegida en React Router.
+// Confirma con el backend que el token sigue siendo válido (y trae el rol actualizado).
+// Si el token no sirve y tampoco se puede renovar, cierra la sesión.
+export async function verificarSesion() {
+  if (!sesionActual()) return null
+  try {
+    const usuario = await api.get('/v1/auth/me')
+    return guardarSesion(usuario)
+  } catch (e) {
+    if (e instanceof ApiError && (e.estado === 401 || e.estado === 403 || e.estado === 404)) {
+      cerrarSesion()
+      return null
+    }
+    // Error de red: se mantiene la sesión local hasta que el servidor responda
+    return sesionActual()
+  }
+}
+
 export function tieneRol(rolesPermitidos) {
-  const sesion = sesionActual();
-  return !!sesion && rolesPermitidos.includes(sesion.tipo);
+  const sesion = sesionActual()
+  return !!sesion && rolesPermitidos.includes(sesion.tipo)
 }

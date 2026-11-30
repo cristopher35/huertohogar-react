@@ -1,27 +1,34 @@
-import { PRODUCTOS_SEED } from '../data/productos.js';
+import { api, ApiError } from './api.js'
 
-const CLAVE = 'huertohogar_productos';
+// Catálogo (público)
+export function obtenerProductos(categoria) {
+  const filtro = categoria ? `?categoria=${encodeURIComponent(categoria)}` : ''
+  return api.get(`/v1/productos${filtro}`, { auth: false })
+}
 
-export function obtenerProductos() {
-  if (!localStorage.getItem(CLAVE)) {
-    localStorage.setItem(CLAVE, JSON.stringify(PRODUCTOS_SEED));
+// Devuelve null si el producto no existe (404)
+export async function obtenerProductoPorId(id) {
+  try {
+    return await api.get(`/v1/productos/${encodeURIComponent(id)}`, { auth: false })
+  } catch (e) {
+    if (e instanceof ApiError && e.estado === 404) return null
+    throw e
   }
-  return JSON.parse(localStorage.getItem(CLAVE));
 }
 
-export function obtenerProductoPorId(id) {
-  return obtenerProductos().find((p) => p.id === id) || null;
+export function obtenerCategorias() {
+  return api.get('/v1/categorias', { auth: false })
 }
 
-export function guardarProducto(producto) {
-  const productos = obtenerProductos();
-  const indice = productos.findIndex((p) => p.id === producto.id);
-  if (indice >= 0) productos[indice] = producto;
-  else productos.push(producto);
-  localStorage.setItem(CLAVE, JSON.stringify(productos));
+// Solo Administrador (el backend valida el rol con el JWT)
+export function crearProducto(producto) {
+  return api.post('/v1/productos', producto)
+}
+
+export function actualizarProducto(id, producto) {
+  return api.put(`/v1/productos/${encodeURIComponent(id)}`, producto)
 }
 
 export function eliminarProducto(id) {
-  const nuevos = obtenerProductos().filter((p) => p.id !== id);
-  localStorage.setItem(CLAVE, JSON.stringify(nuevos));
+  return api.delete(`/v1/productos/${encodeURIComponent(id)}`)
 }

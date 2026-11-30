@@ -1,31 +1,32 @@
-import { USUARIOS_SEED } from '../data/usuarios.js';
+import { api, ApiError } from './api.js'
 
-const CLAVE = 'huertohogar_usuarios';
+// Registro público desde la tienda (el backend siempre lo crea como Cliente)
+export function registrarCliente(datos) {
+  return api.post('/v1/auth/registro', datos, { auth: false })
+}
 
+// Las siguientes funciones son solo para el Administrador
 export function obtenerUsuarios() {
-  if (!localStorage.getItem(CLAVE)) {
-    localStorage.setItem(CLAVE, JSON.stringify(USUARIOS_SEED));
+  return api.get('/v1/usuarios')
+}
+
+export async function obtenerUsuarioPorRun(run) {
+  try {
+    return await api.get(`/v1/usuarios/${encodeURIComponent(run)}`)
+  } catch (e) {
+    if (e instanceof ApiError && e.estado === 404) return null
+    throw e
   }
-  return JSON.parse(localStorage.getItem(CLAVE));
 }
 
-export function obtenerUsuarioPorCorreo(correo) {
-  return obtenerUsuarios().find((u) => u.correo.toLowerCase() === correo.toLowerCase()) || null;
+export function crearUsuario(usuario) {
+  return api.post('/v1/usuarios', usuario)
 }
 
-export function obtenerUsuarioPorRun(run) {
-  return obtenerUsuarios().find((u) => u.run === run) || null;
-}
-
-export function guardarUsuario(usuario) {
-  const usuarios = obtenerUsuarios();
-  const indice = usuarios.findIndex((u) => u.run === usuario.run);
-  if (indice >= 0) usuarios[indice] = usuario;
-  else usuarios.push(usuario);
-  localStorage.setItem(CLAVE, JSON.stringify(usuarios));
+export function actualizarUsuario(run, usuario) {
+  return api.put(`/v1/usuarios/${encodeURIComponent(run)}`, usuario)
 }
 
 export function eliminarUsuario(run) {
-  const nuevos = obtenerUsuarios().filter((u) => u.run !== run);
-  localStorage.setItem(CLAVE, JSON.stringify(nuevos));
+  return api.delete(`/v1/usuarios/${encodeURIComponent(run)}`)
 }
