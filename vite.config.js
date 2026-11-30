@@ -10,6 +10,8 @@ const proxy = { '/api': { target: backend, changeOrigin: true } }
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Ruta base para publicar en GitHub Pages (https://cristopher35.github.io/huertohogar-react/)
+  base: '/huertohogar-react/',
   server: { proxy },
   preview: { proxy },
 })

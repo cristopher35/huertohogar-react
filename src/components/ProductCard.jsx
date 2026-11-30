@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatearPrecio } from '../utils/formatearPrecio'
+import { rutaImagen } from '../utils/rutaBase'
 
 
 function ProductCard({ producto, onAgregar }) {
@@ -18,7 +19,7 @@ function ProductCard({ producto, onAgregar }) {
     <div className="card h-100 shadow-sm">
       <Link to={`/producto/${producto.id}`}>
         <img
-          src={producto.imagen}
+          src={rutaImagen(producto.imagen)}
           className="card-img-top"
           alt={producto.nombre}
           style={{ height: '180px', objectFit: 'cover' }}

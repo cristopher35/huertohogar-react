@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthProvider'
 import { CarritoProvider } from './context/CarritoProvider'
 import Header from './components/Header'
+import { BASENAME } from './utils/rutaBase'
 import RutaProtegida from './components/RutaProtegida'
 
 import Inicio from './pages/Inicio'
@@ -27,7 +28,7 @@ function App() {
   return (
     <AuthProvider>
       <CarritoProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={BASENAME}>
           <Header />
           <main className="container py-4">
             <Routes>

@@ -4,6 +4,14 @@ Tienda online de HuertoHogar (DSY1104 – Desarrollo Fullstack II, EP3).
 Este frontend consume la API REST del backend **huertohogar-backend** (Spring Boot + Oracle Cloud)
 con autenticación **JWT** y permisos por rol.
 
+## Enlaces
+- **Sitio publicado (GitHub Pages):** https://cristopher35.github.io/huertohogar-react/
+- **Repositorio frontend:** https://github.com/cristopher35/huertohogar-react
+- **Repositorio backend:** https://github.com/Lalito777/huertohogar-backend
+
+> GitHub Pages publica solo la interfaz estática. Para iniciar sesión, comprar y usar el panel
+> se necesita el backend corriendo (ver "Ejecutar").
+
 ## Requisitos
 - Node.js 20 o superior
 - Backend corriendo en `http://localhost:8080` (ver repositorio `huertohogar-backend`)
@@ -11,9 +19,16 @@ con autenticación **JWT** y permisos por rol.
 ## Ejecutar
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173/huertohogar-react/
 ```
 El frontend llama a `/api` y Vite reenvía esas peticiones a `http://localhost:8080` (cambia el destino con la variable `BACKEND_URL`, o define `VITE_API_URL` en `.env.local` para llamar directo al backend).
+
+## Publicar en GitHub Pages
+```bash
+npm run deploy     # compila (predeploy) y publica dist/ con gh-pages
+```
+La ruta base `/huertohogar-react/` está en `vite.config.js`; las imágenes y el router la toman de
+`src/utils/rutaBase.js`.
 
 ## Pruebas
 ```bash

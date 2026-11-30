@@ -5,6 +5,7 @@ import { obtenerProductoPorId } from '../services/productosService'
 import { useCarrito } from '../context/CarritoContext'
 import { useCargar } from '../hooks/useCargar'
 import { formatearPrecio } from '../utils/formatearPrecio'
+import { rutaImagen } from '../utils/rutaBase'
 
 function DetalleProducto() {
   // useParams lee el valor de ":id" desde la dirección (/producto/FR001)
@@ -47,7 +48,7 @@ function DetalleProducto() {
 
       <div className="row g-4">
         <div className="col-12 col-md-6">
-          <img src={producto.imagen} alt={producto.nombre} className="img-fluid rounded shadow-sm" />
+          <img src={rutaImagen(producto.imagen)} alt={producto.nombre} className="img-fluid rounded shadow-sm" />
         </div>
 
         <div className="col-12 col-md-6">
