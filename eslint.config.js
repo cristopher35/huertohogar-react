@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'coverage']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -17,5 +17,15 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+  },
+  {
+    // Pruebas (Karma + Jasmine) y archivos de configuración en Node
+    files: ['**/*.spec.{js,jsx}', 'src/test-*.{js,jsx}'],
+    languageOptions: { globals: { ...globals.browser, ...globals.jasmine } },
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
+    files: ['*.cjs'],
+    languageOptions: { globals: globals.node, sourceType: 'commonjs' },
   },
 ])

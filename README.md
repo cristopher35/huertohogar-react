@@ -1,16 +1,61 @@
-# React + Vite
+# HuertoHogar – Frontend (React + Vite)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Tienda online de HuertoHogar (DSY1104 – Desarrollo Fullstack II, EP3).
+Este frontend consume la API REST del backend **huertohogar-backend** (Spring Boot + Oracle Cloud)
+con autenticación **JWT** y permisos por rol.
 
-Currently, two official plugins are available:
+## Requisitos
+- Node.js 20 o superior
+- Backend corriendo en `http://localhost:8080` (ver repositorio `huertohogar-backend`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Ejecutar
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+Para usar otra URL del backend, copia `.env.example` como `.env.local` y cambia `VITE_API_URL`.
 
-## React Compiler
+## Pruebas
+```bash
+npm test               # Karma + Jasmine (jsdom)
+npm run test:coverage  # informe en coverage/
+```
+Las pruebas usan un backend falso (`src/test-api.js`) que imita las rutas y códigos HTTP reales,
+así no necesitan el servidor encendido.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Usuarios de prueba
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | admin@duoc.cl | admin123 |
+| Vendedor | vendedor@duoc.cl | vend1234 |
+| Cliente | cliente@gmail.com | cliente1 |
 
-## Expanding the ESLint configuration
+## Integración con el backend
+| Pantalla | Endpoint |
+|---|---|
+| Inicio / Catálogo / Detalle | `GET /api/v1/productos`, `GET /api/v1/productos/{id}`, `GET /api/v1/categorias` |
+| Login | `POST /api/v1/auth/login` → access token + refresh token |
+| Recarga de página | `GET /api/v1/auth/me` (valida el token) y `POST /api/v1/auth/refresh` si venció |
+| Registro | `POST /api/v1/auth/registro` |
+| Carrito → Confirmar compra | `POST /api/v1/boletas` |
+| Mis compras | `GET /api/v1/boletas/mis-boletas` |
+| Panel: productos | `GET/POST/PUT/DELETE /api/v1/productos` |
+| Panel: órdenes | `GET /api/v1/boletas`, `GET /api/v1/boletas/{id}`, `PUT /api/v1/boletas/{id}/estado` |
+| Panel: usuarios | `GET/POST/PUT/DELETE /api/v1/usuarios` |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### Sesión
+- `src/services/api.js` es el único cliente HTTP: agrega `Authorization: Bearer <token>`,
+  renueva el access token con el refresh token cuando vence (o cuando el backend responde 401)
+  y, si no se puede renovar, cierra la sesión en toda la app.
+- La sesión se guarda en `localStorage`, así que sobrevive a una recarga de página; al iniciar,
+  `AuthProvider` la confirma con `GET /auth/me` y actualiza el rol si cambió.
+- La contraseña nunca se guarda en el navegador.
+
+### Restricciones por rol
+- **Administrador:** todo el panel (productos, órdenes, usuarios) y cambio de estado de órdenes.
+- **Vendedor:** solo ve lista y detalle de productos y de órdenes; no ve botones de crear,
+  editar ni eliminar, ni el menú Usuarios (y las rutas lo devuelven a la tienda).
+- **Cliente:** solo la tienda, el carrito y sus compras.
+
+La seguridad real la aplica el backend (Spring Security + JWT); el frontend solo oculta
+lo que el usuario no puede usar.

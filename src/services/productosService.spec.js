@@ -1,61 +1,73 @@
 import {
   obtenerProductos,
   obtenerProductoPorId,
-  guardarProducto,
+  obtenerCategorias,
+  crearProducto,
+  actualizarProducto,
   eliminarProducto,
 } from './productosService'
+import { iniciarSesion } from './authService'
+import { instalarApiFalsa, bd, llamadas } from '../test-api'
 
-const nuevo = {
-  id: 'FR010',
-  nombre: 'Peras',
-  categoria: 'Frutas Frescas',
-  precio: 900,
-  unidad: 'kilo',
-  stock: 20,
-  stockCritico: null,
-  descripcion: '',
-  imagen: '/img/manzanas-fuji.jpg',
-}
+const NUEVO = { id: 'TEST1', nombre: 'Peras', categoria: 'Frutas Frescas', precio: 900, unidad: 'kilo', stock: 10 }
 
 describe('productosService', () => {
   beforeEach(() => {
-    localStorage.clear()
+    instalarApiFalsa()
   })
 
-  it('la primera vez carga los 8 productos de ejemplo y los guarda', () => {
-    expect(obtenerProductos().length).toBe(8)
-    expect(localStorage.getItem('huertohogar_productos')).not.toBeNull()
+  it('obtiene los 8 productos del backend', async () => {
+    expect((await obtenerProductos()).length).toBe(8)
+    expect(llamadas[0]).toEqual(jasmine.objectContaining({ metodo: 'GET', ruta: '/v1/productos' }))
   })
 
-  it('busca un producto por su código', () => {
-    expect(obtenerProductoPorId('FR001').nombre).toBe('Manzanas Fuji')
+  it('puede filtrar por categoría en el backend', async () => {
+    const frutas = await obtenerProductos('Frutas Frescas')
+    expect(frutas.length).toBe(3)
   })
 
-  it('devuelve null si el código no existe', () => {
-    expect(obtenerProductoPorId('XXXX')).toBeNull()
+  it('busca un producto por su código', async () => {
+    expect((await obtenerProductoPorId('FR001')).nombre).toBe('Manzanas Fuji')
   })
 
-  it('guarda un producto nuevo', () => {
-    guardarProducto(nuevo)
-    expect(obtenerProductos().length).toBe(9)
-    expect(obtenerProductoPorId('FR010').nombre).toBe('Peras')
+  it('devuelve null si el código no existe', async () => {
+    expect(await obtenerProductoPorId('NOEXISTE')).toBeNull()
   })
 
-  it('al guardar un producto existente lo edita sin duplicarlo', () => {
-    guardarProducto({ ...obtenerProductoPorId('FR001'), precio: 1500 })
-    expect(obtenerProductos().length).toBe(8)
-    expect(obtenerProductoPorId('FR001').precio).toBe(1500)
+  it('otros errores se propagan', async () => {
+    bd.falloServidor = true
+    await expectAsync(obtenerProductoPorId('FR001')).toBeRejectedWithError('Error interno del servidor')
   })
 
-  it('elimina un producto', () => {
-    eliminarProducto('FR001')
-    expect(obtenerProductos().length).toBe(7)
-    expect(obtenerProductoPorId('FR001')).toBeNull()
+  it('obtiene las categorías', async () => {
+    expect((await obtenerCategorias()).map((c) => c.nombre)).toContain('Frutas Frescas')
   })
 
-  it('los cambios se mantienen entre lecturas (persistencia)', () => {
-    guardarProducto(nuevo)
-    const leidoDeNuevo = JSON.parse(localStorage.getItem('huertohogar_productos'))
-    expect(leidoDeNuevo.some((p) => p.id === 'FR010')).toBe(true)
+  it('sin sesión no se puede crear un producto (401)', async () => {
+    await expectAsync(crearProducto(NUEVO)).toBeRejectedWith(jasmine.objectContaining({ estado: 401 }))
+  })
+
+  it('el vendedor no puede crear productos (403)', async () => {
+    await iniciarSesion('vendedor@duoc.cl', 'vend1234')
+    await expectAsync(crearProducto(NUEVO)).toBeRejectedWith(jasmine.objectContaining({ estado: 403 }))
+  })
+
+  it('el administrador crea, actualiza y elimina un producto', async () => {
+    await iniciarSesion('admin@duoc.cl', 'admin123')
+    await crearProducto(NUEVO)
+    expect(bd.productos.some((p) => p.id === 'TEST1')).toBe(true)
+
+    await actualizarProducto('TEST1', { ...NUEVO, precio: 1500 })
+    expect(bd.productos.find((p) => p.id === 'TEST1').precio).toBe(1500)
+
+    await eliminarProducto('TEST1')
+    expect(bd.productos.some((p) => p.id === 'TEST1')).toBe(false)
+  })
+
+  it('crear un código repetido da 409', async () => {
+    await iniciarSesion('admin@duoc.cl', 'admin123')
+    await expectAsync(crearProducto({ ...NUEVO, id: 'FR001' })).toBeRejectedWith(
+      jasmine.objectContaining({ estado: 409 })
+    )
   })
 })
