@@ -1,11 +1,12 @@
 import { screen, fireEvent } from '@testing-library/react'
 import Inicio from './Inicio'
 import { renderConProviders } from '../test-utils'
+import { instalarApiFalsa, bd } from '../test-api'
 import { BLOGS } from '../data/blogs'
 
 describe('Inicio', () => {
   beforeEach(() => {
-    localStorage.clear()
+    instalarApiFalsa()
   })
 
   it('muestra la bienvenida y un enlace al catálogo', () => {
@@ -14,11 +15,22 @@ describe('Inicio', () => {
     expect(screen.getByRole('link', { name: 'Ver catálogo' }).getAttribute('href')).toBe('/catalogo')
   })
 
-  it('muestra 4 productos destacados, todos con precio', () => {
+  it('muestra "Cargando" mientras espera al backend', () => {
     renderConProviders(<Inicio />)
+    expect(screen.getByText('Cargando productos...')).toBeTruthy()
+  })
+
+  it('muestra 4 productos destacados traídos del backend, todos con precio', async () => {
+    renderConProviders(<Inicio />)
+    expect(await screen.findByText('Manzanas Fuji')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Agregar' }).length).toBe(4)
-    expect(screen.getByText('Manzanas Fuji')).toBeTruthy()
     expect(screen.queryByText('Leche Entera')).toBeNull()
+  })
+
+  it('si el backend falla muestra el error', async () => {
+    bd.falloServidor = true
+    renderConProviders(<Inicio />)
+    expect(await screen.findByText('Error interno del servidor')).toBeTruthy()
   })
 
   it('muestra los artículos del blog', () => {
@@ -28,12 +40,13 @@ describe('Inicio', () => {
     })
   })
 
-  it('se puede agregar un destacado al carrito desde el inicio', () => {
+  it('se puede agregar un destacado al carrito desde el inicio', async () => {
     renderConProviders(<Inicio />)
+    await screen.findByText('Manzanas Fuji')
     fireEvent.click(screen.getAllByRole('button', { name: 'Agregar' })[0])
 
-    expect(JSON.parse(localStorage.getItem('huertohogar_carrito'))).toEqual([
-      { id: 'FR001', cantidad: 1 },
-    ])
+    const carrito = JSON.parse(localStorage.getItem('huertohogar_carrito'))
+    expect(carrito.length).toBe(1)
+    expect(carrito[0]).toEqual(jasmine.objectContaining({ id: 'FR001', cantidad: 1, precio: 1200 }))
   })
 })

@@ -7,10 +7,10 @@ function ProductCard({ producto, onAgregar }) {
   
   const [cantidad, setCantidad] = useState(1)
 
-  const disponible = producto.precio !== null
+  const disponible = producto.precio !== null && producto.precio !== undefined && producto.stock > 0
 
   const manejarAgregar = () => {
-    onAgregar(producto.id, cantidad)
+    onAgregar(producto, cantidad)
     setCantidad(1)
   }
 
@@ -37,7 +37,9 @@ function ProductCard({ producto, onAgregar }) {
             {formatearPrecio(producto.precio)} <small className="text-muted">/ {producto.unidad}</small>
           </p>
         ) : (
-          <p className="text-muted mb-3">Precio no disponible</p>
+          <p className="text-muted mb-3">
+            {producto.precio === null || producto.precio === undefined ? 'Precio no disponible' : 'Sin stock'}
+          </p>
         )}
 
         <div className="mt-auto d-flex gap-2">

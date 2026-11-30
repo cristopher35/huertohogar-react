@@ -10,6 +10,7 @@ import DetalleProducto from './pages/DetalleProducto'
 import Carrito from './pages/Carrito'
 import Login from './pages/Login'
 import Registro from './pages/Registro'
+import MisCompras from './pages/MisCompras'
 
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminInicio from './pages/admin/AdminInicio'
@@ -19,6 +20,8 @@ import ProductoForm from './pages/admin/ProductoForm'
 import AdminUsuarios from './pages/admin/AdminUsuarios'
 import AdminUsuarioVer from './pages/admin/AdminUsuarioVer'
 import UsuarioForm from './pages/admin/UsuarioForm'
+import AdminBoletas from './pages/admin/AdminBoletas'
+import AdminBoletaVer from './pages/admin/AdminBoletaVer'
 
 function App() {
   return (
@@ -36,12 +39,19 @@ function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/registro" element={<Registro />} />
 
-              {/* Panel de administración: Administrador y Vendedor */}
+              {/* Cualquier usuario con sesión: historial de compras */}
+              <Route element={<RutaProtegida roles={['Administrador', 'Vendedor', 'Cliente']} />}>
+                <Route path="/mis-compras" element={<MisCompras />} />
+              </Route>
+
+              {/* Panel: Administrador y Vendedor (el Vendedor solo ve productos y órdenes) */}
               <Route element={<RutaProtegida roles={['Administrador', 'Vendedor']} />}>
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<AdminInicio />} />
                   <Route path="productos" element={<AdminProductos />} />
                   <Route path="productos/:id" element={<AdminProductoVer />} />
+                  <Route path="ordenes" element={<AdminBoletas />} />
+                  <Route path="ordenes/:id" element={<AdminBoletaVer />} />
 
                   {/* Solo Administrador: crear/editar productos y gestionar usuarios */}
                   <Route element={<RutaProtegida roles={['Administrador']} />}>

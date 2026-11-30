@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { REGIONES, obtenerComunas } from '../data/regiones'
 import { validarRegistro } from '../utils/validaciones'
-import { guardarUsuario, obtenerUsuarioPorCorreo, obtenerUsuarioPorRun } from '../services/usuariosService'
+import { registrarCliente } from '../services/usuariosService'
 
 const FORMULARIO_VACIO = {
   run: '',
@@ -22,6 +22,8 @@ function Registro() {
   const [datos, setDatos] = useState(FORMULARIO_VACIO)
   const [errores, setErrores] = useState({})
   const [registrado, setRegistrado] = useState(false)
+  const [errorServidor, setErrorServidor] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
   // Un solo manejador para todos los campos, según su atributo "name"
   const manejarCambio = (e) => {
@@ -33,40 +35,40 @@ function Registro() {
     setDatos({ ...datos, region: e.target.value, comuna: '' })
   }
 
-  const manejarEnvio = (e) => {
+  const manejarEnvio = async (e) => {
     e.preventDefault()
     setRegistrado(false)
+    setErrorServidor('')
 
     const erroresValidacion = validarRegistro(datos)
-
-    // Validaciones que dependen de los datos guardados
-    const run = datos.run.trim().replace(/[.-]/g, '').toUpperCase()
-    if (!erroresValidacion.run && obtenerUsuarioPorRun(run)) {
-      erroresValidacion.run = 'Este RUN ya está registrado.'
-    }
-    if (!erroresValidacion.email && obtenerUsuarioPorCorreo(datos.email.trim())) {
-      erroresValidacion.email = 'Este correo ya está registrado.'
-    }
-
     setErrores(erroresValidacion)
     if (Object.keys(erroresValidacion).length > 0) return
 
-    guardarUsuario({
-      run,
-      nombre: datos.nombre.trim(),
-      apellidos: datos.apellidos.trim(),
-      correo: datos.email.trim(),
-      password: datos.password,
-      telefono: datos.telefono.trim(),
-      fechaNacimiento: datos.fechaNacimiento,
-      tipo: 'Cliente',
-      region: datos.region,
-      comuna: datos.comuna,
-      direccion: datos.direccion.trim(),
-    })
-
-    setDatos(FORMULARIO_VACIO)
-    setRegistrado(true)
+    setEnviando(true)
+    try {
+      // POST /api/v1/auth/registro (el backend valida que RUN y correo no estén repetidos)
+      await registrarCliente({
+        run: datos.run.trim().replace(/[.-]/g, '').toUpperCase(),
+        nombre: datos.nombre.trim(),
+        apellidos: datos.apellidos.trim(),
+        correo: datos.email.trim(),
+        password: datos.password,
+        telefono: datos.telefono.trim(),
+        fechaNacimiento: datos.fechaNacimiento,
+        region: datos.region,
+        comuna: datos.comuna,
+        direccion: datos.direccion.trim(),
+      })
+      setDatos(FORMULARIO_VACIO)
+      setRegistrado(true)
+    } catch (error) {
+      // Los duplicados se muestran junto al campo correspondiente
+      if (error.message.includes('RUN')) setErrores({ run: error.message })
+      else if (error.message.toLowerCase().includes('correo')) setErrores({ email: error.message })
+      else setErrorServidor(error.message)
+    } finally {
+      setEnviando(false)
+    }
   }
 
   // Función auxiliar para no repetir el bloque de cada campo de texto
@@ -95,6 +97,8 @@ function Registro() {
             Registro exitoso. Ya puedes <Link to="/login">ingresar</Link>.
           </div>
         )}
+
+        {errorServidor && <div className="alert alert-danger">{errorServidor}</div>}
 
         <form onSubmit={manejarEnvio} noValidate>
           <div className="row g-3">
@@ -156,7 +160,9 @@ function Registro() {
             </div>
 
             <div className="col-12">
-              <button type="submit" className="btn btn-success w-100">Registrarme</button>
+              <button type="submit" className="btn btn-success w-100" disabled={enviando}>
+                {enviando ? 'Registrando...' : 'Registrarme'}
+              </button>
             </div>
           </div>
         </form>

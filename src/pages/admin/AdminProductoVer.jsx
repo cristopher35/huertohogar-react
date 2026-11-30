@@ -1,12 +1,17 @@
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { Cargando, MensajeError } from '../../components/Cargando'
 import { obtenerProductoPorId } from '../../services/productosService'
+import { useCargar } from '../../hooks/useCargar'
 import { formatearPrecio } from '../../utils/formatearPrecio'
 
 function AdminProductoVer() {
   const { id } = useParams()
   const { sesion } = useAuth()
-  const producto = obtenerProductoPorId(id)
+  const { datos: producto, cargando, error } = useCargar(() => obtenerProductoPorId(id), [id])
+
+  if (cargando) return <Cargando />
+  if (error) return <MensajeError mensaje={error} />
 
   if (!producto) {
     return (

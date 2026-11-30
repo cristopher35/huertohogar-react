@@ -8,6 +8,7 @@ const manzana = {
   categoria: 'Frutas Frescas',
   precio: 1200,
   unidad: 'kilo',
+  stock: 150,
   imagen: '/img/manzanas-fuji.jpg',
 }
 
@@ -37,7 +38,7 @@ describe('ProductCard', () => {
     expect(screen.getByRole('button', { name: 'Agregar' }).disabled).toBe(true)
   })
 
-  it('llama a onAgregar con el id y la cantidad elegida (mock)', () => {
+  it('llama a onAgregar con el producto y la cantidad elegida (mock)', () => {
     const onAgregar = jasmine.createSpy('onAgregar')
     dibujar(manzana, onAgregar)
 
@@ -45,7 +46,7 @@ describe('ProductCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agregar' }))
 
     expect(onAgregar).toHaveBeenCalledTimes(1)
-    expect(onAgregar).toHaveBeenCalledWith('FR001', 3)
+    expect(onAgregar).toHaveBeenCalledWith(manzana, 3)
   })
 
   it('vuelve la cantidad a 1 después de agregar (estado)', () => {
@@ -65,6 +66,12 @@ describe('ProductCard', () => {
 
     fireEvent.change(campo, { target: { value: '-4' } })
     expect(campo.value).toBe('1')
+  })
+
+  it('un producto con precio pero sin stock muestra "Sin stock" y desactiva el botón', () => {
+    dibujar({ ...manzana, stock: 0 })
+    expect(screen.getByText('Sin stock')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Agregar' }).disabled).toBe(true)
   })
 
   it('la imagen y el nombre enlazan al detalle del producto', () => {

@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { Cargando, MensajeError } from '../../components/Cargando'
 import { REGIONES, obtenerComunas } from '../../data/regiones'
-import {
-  guardarUsuario,
-  obtenerUsuarioPorRun,
-  obtenerUsuarios,
-} from '../../services/usuariosService'
+import { actualizarUsuario, crearUsuario, obtenerUsuarioPorRun } from '../../services/usuariosService'
+import { useCargar } from '../../hooks/useCargar'
 import { validarUsuarioAdmin } from '../../utils/validaciones'
 
 const FORMULARIO_VACIO = {
@@ -23,7 +21,7 @@ const FORMULARIO_VACIO = {
   direccion: '',
 }
 
-// La contraseña no se carga al editar: en blanco significa "no cambiarla"
+// La contraseña nunca llega desde el backend: en blanco significa "no cambiarla"
 function usuarioADatos(u) {
   return {
     run: u.run,
@@ -44,14 +42,13 @@ function UsuarioForm() {
   // Si la ruta trae ":run" estamos editando; si no, creando
   const { run } = useParams()
   const esEdicion = Boolean(run)
-  const usuarioExistente = esEdicion ? obtenerUsuarioPorRun(run) : null
-
-  const { sesion } = useAuth()
-  const navigate = useNavigate()
-  const [datos, setDatos] = useState(() =>
-    usuarioExistente ? usuarioADatos(usuarioExistente) : FORMULARIO_VACIO
+  const { datos: usuarioExistente, cargando, error } = useCargar(
+    () => (esEdicion ? obtenerUsuarioPorRun(run) : Promise.resolve(null)),
+    [run]
   )
-  const [errores, setErrores] = useState({})
+
+  if (cargando) return <Cargando />
+  if (error) return <MensajeError mensaje={error} />
 
   if (esEdicion && !usuarioExistente) {
     return (
@@ -62,8 +59,24 @@ function UsuarioForm() {
     )
   }
 
+  return <FormularioUsuario key={run || 'nuevo'} run={run} usuarioExistente={usuarioExistente} />
+}
+
+// Formulario ya con los datos cargados desde el backend
+function FormularioUsuario({ run, usuarioExistente }) {
+  const esEdicion = Boolean(run)
+  const { sesion } = useAuth()
+  const navigate = useNavigate()
+  const [datos, setDatos] = useState(() =>
+    usuarioExistente ? usuarioADatos(usuarioExistente) : FORMULARIO_VACIO
+  )
+  const [errores, setErrores] = useState({})
+  const [errorServidor, setErrorServidor] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
   // Protección: el administrador no puede cambiarse su propio tipo
-  const esCuentaPropia = esEdicion && usuarioExistente.correo === sesion.correo
+  const esCuentaPropia =
+    esEdicion && usuarioExistente.correo.toLowerCase() === sesion.correo.toLowerCase()
 
   const manejarCambio = (e) => {
     setDatos({ ...datos, [e.target.name]: e.target.value })
@@ -74,39 +87,41 @@ function UsuarioForm() {
     setDatos({ ...datos, region: e.target.value, comuna: '' })
   }
 
-  const manejarEnvio = (e) => {
+  const manejarEnvio = async (e) => {
     e.preventDefault()
+    setErrorServidor('')
 
     const erroresValidacion = validarUsuarioAdmin(datos, !esEdicion)
-    const runFinal = esEdicion ? run : datos.run.trim().replace(/[.-]/g, '').toUpperCase()
-
-    // RUN y correo no pueden repetirse en otro usuario
-    if (!esEdicion && !erroresValidacion.run && obtenerUsuarioPorRun(runFinal)) {
-      erroresValidacion.run = 'Este RUN ya está registrado.'
-    }
-    const correoOcupado = obtenerUsuarios().some(
-      (u) => u.correo.toLowerCase() === datos.correo.trim().toLowerCase() && u.run !== runFinal
-    )
-    if (!erroresValidacion.correo && correoOcupado) {
-      erroresValidacion.correo = 'Este correo ya está registrado.'
-    }
-
     setErrores(erroresValidacion)
     if (Object.keys(erroresValidacion).length > 0) return
 
-    guardarUsuario({
+    const runFinal = esEdicion ? run : datos.run.trim().replace(/[.-]/g, '').toUpperCase()
+    const usuario = {
       run: runFinal,
       nombre: datos.nombre.trim(),
       apellidos: datos.apellidos.trim(),
       correo: datos.correo.trim(),
-      password: datos.password !== '' ? datos.password : usuarioExistente.password,
+      password: datos.password, // vacío al editar = no cambiar
       fechaNacimiento: datos.fechaNacimiento,
       tipo: datos.tipo,
       region: datos.region,
       comuna: datos.comuna,
       direccion: datos.direccion.trim(),
-    })
-    navigate('/admin/usuarios')
+    }
+
+    setEnviando(true)
+    try {
+      if (esEdicion) await actualizarUsuario(run, usuario)
+      else await crearUsuario(usuario)
+      navigate('/admin/usuarios')
+    } catch (error) {
+      // RUN o correo repetidos se muestran junto al campo
+      if (error.message.includes('RUN')) setErrores({ run: error.message })
+      else if (error.message.toLowerCase().includes('correo')) setErrores({ correo: error.message })
+      else setErrorServidor(error.message)
+    } finally {
+      setEnviando(false)
+    }
   }
 
   // Función auxiliar para no repetir el bloque de cada campo
@@ -129,6 +144,8 @@ function UsuarioForm() {
   return (
     <>
       <h1 className="h3 mb-3">{esEdicion ? 'Editar usuario' : 'Nuevo usuario'}</h1>
+
+      <MensajeError mensaje={errorServidor} />
 
       <form onSubmit={manejarEnvio} noValidate>
         <div className="row g-3">
@@ -206,7 +223,9 @@ function UsuarioForm() {
           </div>
 
           <div className="col-12 d-flex gap-2">
-            <button type="submit" className="btn btn-success">Guardar usuario</button>
+            <button type="submit" className="btn btn-success" disabled={enviando}>
+              {enviando ? 'Guardando...' : 'Guardar usuario'}
+            </button>
             <Link to="/admin/usuarios" className="btn btn-outline-secondary">Cancelar</Link>
           </div>
         </div>

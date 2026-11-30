@@ -1,17 +1,18 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
+import { Cargando, MensajeError } from '../components/Cargando'
 import { obtenerProductos } from '../services/productosService'
 import { useCarrito } from '../context/CarritoContext'
+import { useCargar } from '../hooks/useCargar'
 import { BLOGS } from '../data/blogs'
 
 function Inicio() {
   const { agregar } = useCarrito()
+  // Los productos vienen del backend: GET /api/v1/productos
+  const { datos: productos, cargando, error } = useCargar(() => obtenerProductos())
 
   // Destacados: los primeros 4 productos que tienen precio
-  const [destacados] = useState(() =>
-    obtenerProductos().filter((p) => p.precio !== null).slice(0, 4)
-  )
+  const destacados = (productos || []).filter((p) => p.precio !== null).slice(0, 4)
 
   return (
     <>
@@ -22,6 +23,8 @@ function Inicio() {
       </section>
 
       <h2 className="h4 mb-3">Productos destacados</h2>
+      {cargando && <Cargando texto="Cargando productos..." />}
+      <MensajeError mensaje={error} />
       <div className="row g-3 mb-4">
         {destacados.map((p) => (
           <div key={p.id} className="col-12 col-sm-6 col-lg-3">
