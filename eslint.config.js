@@ -28,4 +28,8 @@ export default defineConfig([
     files: ['*.cjs'],
     languageOptions: { globals: globals.node, sourceType: 'commonjs' },
   },
+  {
+    files: ['vite.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])

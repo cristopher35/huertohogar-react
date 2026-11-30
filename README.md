@@ -13,7 +13,7 @@ con autenticación **JWT** y permisos por rol.
 npm install
 npm run dev        # http://localhost:5173
 ```
-Para usar otra URL del backend, copia `.env.example` como `.env.local` y cambia `VITE_API_URL`.
+El frontend llama a `/api` y Vite reenvía esas peticiones a `http://localhost:8080` (cambia el destino con la variable `BACKEND_URL`, o define `VITE_API_URL` en `.env.local` para llamar directo al backend).
 
 ## Pruebas
 ```bash
