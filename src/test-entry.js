@@ -1,5 +1,11 @@
 // Punto de entrada de las pruebas: Karma carga solo este archivo.
 
+// jsdom no trae fetch: se define uno que falla, para que ninguna prueba llame a
+// un servidor real. Las pruebas que lo necesitan usan instalarApiFalsa() (test-api.js).
+if (!window.fetch) {
+  window.fetch = () => Promise.reject(new TypeError('fetch real deshabilitado en las pruebas'))
+}
+
 // 1) Todas las pruebas (*.spec.js y *.spec.jsx)
 const pruebas = import.meta.webpackContext('./', {
   recursive: true,

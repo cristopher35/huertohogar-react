@@ -47,6 +47,11 @@ function Header() {
                 Carrito <span className="badge bg-light text-success">{unidades}</span>
               </NavLink>
             </li>
+            {sesion && (
+              <li className="nav-item">
+                <NavLink className="nav-link" to="/mis-compras" onClick={cerrarMenu}>Mis compras</NavLink>
+              </li>
+            )}
             {sesion && sesion.tipo !== 'Cliente' && (
               <li className="nav-item">
                 <NavLink className="nav-link" to="/admin" onClick={cerrarMenu}>Panel</NavLink>

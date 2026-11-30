@@ -1,9 +1,14 @@
 import { Link, useParams } from 'react-router-dom'
+import { Cargando, MensajeError } from '../../components/Cargando'
 import { obtenerUsuarioPorRun } from '../../services/usuariosService'
+import { useCargar } from '../../hooks/useCargar'
 
 function AdminUsuarioVer() {
   const { run } = useParams()
-  const usuario = obtenerUsuarioPorRun(run)
+  const { datos: usuario, cargando, error } = useCargar(() => obtenerUsuarioPorRun(run), [run])
+
+  if (cargando) return <Cargando />
+  if (error) return <MensajeError mensaje={error} />
 
   if (!usuario) {
     return (

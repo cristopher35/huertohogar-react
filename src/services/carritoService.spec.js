@@ -7,6 +7,7 @@ import {
   totalUnidades,
   totalPrecio,
 } from './carritoService'
+import { MANZANAS, NARANJAS, LECHE } from '../test-utils'
 
 describe('carritoService', () => {
   // Cada prueba parte con el almacenamiento limpio, para que no dependan entre sí
@@ -18,72 +19,77 @@ describe('carritoService', () => {
     expect(obtenerCarrito()).toEqual([])
   })
 
-  it('agrega un producto nuevo al carrito', () => {
-    agregarAlCarrito('FR001', 2)
-    expect(obtenerCarrito()).toEqual([{ id: 'FR001', cantidad: 2 }])
+  it('si lo guardado está corrupto, el carrito queda vacío', () => {
+    localStorage.setItem('huertohogar_carrito', '{malo')
+    expect(obtenerCarrito()).toEqual([])
+  })
+
+  it('agrega un producto nuevo guardando nombre, precio e imagen', () => {
+    agregarAlCarrito(MANZANAS, 2)
+    expect(obtenerCarrito()).toEqual([{ ...MANZANAS, cantidad: 2 }])
   })
 
   it('suma la cantidad si el producto ya estaba en el carrito', () => {
-    agregarAlCarrito('FR001', 2)
-    agregarAlCarrito('FR001', 1)
-    expect(obtenerCarrito()).toEqual([{ id: 'FR001', cantidad: 3 }])
+    agregarAlCarrito(MANZANAS, 2)
+    agregarAlCarrito(MANZANAS, 1)
+    expect(obtenerCarrito().length).toBe(1)
+    expect(obtenerCarrito()[0].cantidad).toBe(3)
   })
 
   it('actualiza la cantidad de un producto', () => {
-    agregarAlCarrito('FR001', 2)
+    agregarAlCarrito(MANZANAS, 2)
     actualizarCantidad('FR001', 5)
     expect(obtenerCarrito()[0].cantidad).toBe(5)
   })
 
   it('quita el producto si la cantidad nueva es 0 o menor', () => {
-    agregarAlCarrito('FR001', 2)
+    agregarAlCarrito(MANZANAS, 2)
     actualizarCantidad('FR001', 0)
+    expect(obtenerCarrito()).toEqual([])
+    agregarAlCarrito(MANZANAS, 2)
+    actualizarCantidad('FR001', -3)
     expect(obtenerCarrito()).toEqual([])
   })
 
-  it('quita un producto sin afectar a los demás', () => {
-    agregarAlCarrito('FR001', 1)
-    agregarAlCarrito('VR001', 1)
-    quitarDelCarrito('FR001')
-    expect(obtenerCarrito()).toEqual([{ id: 'VR001', cantidad: 1 }])
+  it('actualizar un producto no altera a los demás', () => {
+    agregarAlCarrito(MANZANAS, 2)
+    agregarAlCarrito(NARANJAS, 1)
+    actualizarCantidad('FR001', 4)
+    expect(obtenerCarrito()[1].cantidad).toBe(1)
   })
 
-  it('vacía el carrito completo', () => {
-    agregarAlCarrito('FR001', 1)
+  it('quita un producto del carrito', () => {
+    agregarAlCarrito(MANZANAS, 2)
+    agregarAlCarrito(NARANJAS, 1)
+    quitarDelCarrito('FR001')
+    expect(obtenerCarrito().map((i) => i.id)).toEqual(['FR002'])
+  })
+
+  it('vacía el carrito', () => {
+    agregarAlCarrito(MANZANAS, 2)
     vaciarCarrito()
     expect(obtenerCarrito()).toEqual([])
   })
 
-  it('cuenta el total de unidades', () => {
-    agregarAlCarrito('FR001', 3)
-    agregarAlCarrito('VR001', 1)
-    expect(totalUnidades()).toBe(4)
+  it('cuenta las unidades totales', () => {
+    agregarAlCarrito(MANZANAS, 2)
+    agregarAlCarrito(NARANJAS, 3)
+    expect(totalUnidades()).toBe(5)
   })
 
-  it('calcula el precio total (1200 x 3 + 900 x 1)', () => {
-    agregarAlCarrito('FR001', 3)
-    agregarAlCarrito('VR001', 1)
-    expect(totalPrecio()).toBe(4500)
+  it('calcula el total con el precio guardado de cada producto', () => {
+    agregarAlCarrito(MANZANAS, 2) // 2400
+    agregarAlCarrito(NARANJAS, 3) // 3000
+    expect(totalPrecio()).toBe(5400)
   })
 
-  it('un producto sin precio (Leche Entera) suma 0 al total', () => {
-    agregarAlCarrito('PL001', 4)
+  it('un producto sin precio suma 0 al total', () => {
+    agregarAlCarrito(LECHE, 2)
     expect(totalPrecio()).toBe(0)
   })
 
-  // MOCK: se reemplaza getItem por un espía que devuelve datos falsos
-  it('lee el carrito desde el almacenamiento (mock de getItem)', () => {
-    const espia = spyOn(Storage.prototype, 'getItem').and.returnValue(
-      JSON.stringify([{ id: 'FR002', cantidad: 7 }])
-    )
-    expect(obtenerCarrito()).toEqual([{ id: 'FR002', cantidad: 7 }])
-    expect(espia).toHaveBeenCalledWith('huertohogar_carrito')
-  })
-
-  // ESPÍA: se observa que setItem se llama con la clave correcta, sin cambiar su comportamiento
-  it('guarda el carrito en el almacenamiento al agregar (espía de setItem)', () => {
-    const espia = spyOn(Storage.prototype, 'setItem').and.callThrough()
-    agregarAlCarrito('FR001', 1)
-    expect(espia).toHaveBeenCalledWith('huertohogar_carrito', jasmine.any(String))
+  it('el carrito vacío tiene total 0', () => {
+    expect(totalPrecio()).toBe(0)
+    expect(totalUnidades()).toBe(0)
   })
 })

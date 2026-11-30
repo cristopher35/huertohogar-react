@@ -29,3 +29,25 @@ describe('hooks de contexto usados fuera de su provider', () => {
     expect(() => render(<UsaAuth />)).toThrowError('useAuth debe usarse dentro de AuthProvider')
   })
 })
+describe('AuthProvider y la expiración de la sesión', () => {
+  it('si el cliente HTTP avisa que la sesión expiró, el menú vuelve a "Ingresar"', async () => {
+    const { instalarApiFalsa } = await import('../test-api')
+    const { iniciarSesion } = await import('../services/authService')
+    const { EVENTO_SESION_EXPIRADA } = await import('../services/api')
+    const { renderConProviders } = await import('../test-utils')
+    const { default: Header } = await import('../components/Header')
+    const { screen, act } = await import('@testing-library/react')
+
+    instalarApiFalsa()
+    await iniciarSesion('admin@duoc.cl', 'admin123')
+    renderConProviders(<Header />)
+    expect(screen.getByText('Cerrar sesión (Admin)')).toBeTruthy()
+
+    act(() => {
+      window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA))
+    })
+
+    expect(screen.getByText('Ingresar')).toBeTruthy()
+    expect(localStorage.getItem('huertohogar_sesion')).toBeNull()
+  })
+})

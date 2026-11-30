@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CATEGORIAS } from '../../data/productos'
-import { guardarProducto, obtenerProductoPorId } from '../../services/productosService'
+import { Cargando, MensajeError } from '../../components/Cargando'
+import {
+  actualizarProducto,
+  crearProducto,
+  obtenerCategorias,
+  obtenerProductoPorId,
+} from '../../services/productosService'
+import { useCargar } from '../../hooks/useCargar'
 import { validarProducto } from '../../utils/validaciones'
 
 const FORMULARIO_VACIO = {
@@ -16,7 +22,7 @@ const FORMULARIO_VACIO = {
   imagen: '',
 }
 
-// Convierte un producto guardado en los datos del formulario (todo como texto)
+// Convierte un producto del backend en los datos del formulario (todo como texto)
 function productoADatos(p) {
   return {
     codigo: p.id,
@@ -35,15 +41,20 @@ function ProductoForm() {
   // Si la ruta trae ":id" estamos editando; si no, creando
   const { id } = useParams()
   const esEdicion = Boolean(id)
-  const productoExistente = esEdicion ? obtenerProductoPorId(id) : null
 
-  const [datos, setDatos] = useState(() =>
-    productoExistente ? productoADatos(productoExistente) : FORMULARIO_VACIO
-  )
-  const [errores, setErrores] = useState({})
-  const navigate = useNavigate()
+  // Se cargan las categorías y, si se edita, el producto
+  const { datos: carga, cargando, error } = useCargar(async () => {
+    const [categorias, producto] = await Promise.all([
+      obtenerCategorias(),
+      esEdicion ? obtenerProductoPorId(id) : Promise.resolve(null),
+    ])
+    return { categorias, producto }
+  }, [id])
 
-  if (esEdicion && !productoExistente) {
+  if (cargando) return <Cargando />
+  if (error) return <MensajeError mensaje={error} />
+
+  if (esEdicion && !carga.producto) {
     return (
       <>
         <h1 className="h3 mb-3">Producto no encontrado</h1>
@@ -52,34 +63,62 @@ function ProductoForm() {
     )
   }
 
+  return (
+    <FormularioProducto
+      key={id || 'nuevo'}
+      id={id}
+      categorias={carga.categorias}
+      inicial={carga.producto ? productoADatos(carga.producto) : FORMULARIO_VACIO}
+    />
+  )
+}
+
+// Formulario ya con los datos cargados desde el backend
+function FormularioProducto({ id, categorias, inicial }) {
+  const esEdicion = Boolean(id)
+  const [datos, setDatos] = useState(inicial)
+  const [errores, setErrores] = useState({})
+  const [errorServidor, setErrorServidor] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const navigate = useNavigate()
+
   const manejarCambio = (e) => {
     setDatos({ ...datos, [e.target.name]: e.target.value })
   }
 
-  const manejarEnvio = (e) => {
+  const manejarEnvio = async (e) => {
     e.preventDefault()
+    setErrorServidor('')
 
     const erroresValidacion = validarProducto(datos)
-    // Al crear, el código no puede repetirse
-    if (!esEdicion && !erroresValidacion.codigo && obtenerProductoPorId(datos.codigo.trim())) {
-      erroresValidacion.codigo = 'Ya existe un producto con ese código.'
-    }
-
     setErrores(erroresValidacion)
     if (Object.keys(erroresValidacion).length > 0) return
 
-    guardarProducto({
-      id: esEdicion ? id : datos.codigo.trim(),
+    const producto = {
+      id: esEdicion ? id : datos.codigo.trim().toUpperCase(),
       nombre: datos.nombre.trim(),
       categoria: datos.categoria,
-      precio: Number(datos.precio),
+      precio: Math.round(Number(datos.precio)),
       unidad: datos.unidad.trim() || null,
       stock: Number(datos.stock),
       stockCritico: datos.stockCritico !== '' ? Number(datos.stockCritico) : null,
       descripcion: datos.descripcion.trim(),
-      imagen: datos.imagen.trim() || '/img/manzanas-fuji.jpg',
-    })
-    navigate('/admin/productos')
+      imagen: datos.imagen.trim() || null,
+    }
+
+    setEnviando(true)
+    try {
+      // PUT /api/v1/productos/{id} o POST /api/v1/productos
+      if (esEdicion) await actualizarProducto(id, producto)
+      else await crearProducto(producto)
+      navigate('/admin/productos')
+    } catch (error) {
+      // 409: el código ya existe
+      if (error.estado === 409) setErrores({ codigo: 'Ya existe un producto con ese código.' })
+      else setErrorServidor(error.message)
+    } finally {
+      setEnviando(false)
+    }
   }
 
   // Función auxiliar para no repetir el bloque de cada campo
@@ -103,6 +142,8 @@ function ProductoForm() {
     <>
       <h1 className="h3 mb-3">{esEdicion ? 'Editar producto' : 'Nuevo producto'}</h1>
 
+      <MensajeError mensaje={errorServidor} />
+
       <form onSubmit={manejarEnvio} noValidate>
         <div className="row g-3">
           {campo('codigo', 'Código de producto', 'text', { disabled: esEdicion })}
@@ -122,8 +163,8 @@ function ProductoForm() {
               onChange={manejarCambio}
             >
               <option value="">-- Seleccione la categoría --</option>
-              {CATEGORIAS.map((c) => (
-                <option key={c} value={c}>{c}</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={c.nombre}>{c.nombre}</option>
               ))}
             </select>
             {errores.categoria && <div className="invalid-feedback">{errores.categoria}</div>}
@@ -145,7 +186,9 @@ function ProductoForm() {
           </div>
 
           <div className="col-12 d-flex gap-2">
-            <button type="submit" className="btn btn-success">Guardar producto</button>
+            <button type="submit" className="btn btn-success" disabled={enviando}>
+              {enviando ? 'Guardando...' : 'Guardar producto'}
+            </button>
             <Link to="/admin/productos" className="btn btn-outline-secondary">Cancelar</Link>
           </div>
         </div>

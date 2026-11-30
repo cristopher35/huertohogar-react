@@ -21,8 +21,9 @@ export function CarritoProvider({ children }) {
     items,
     unidades: totalUnidades(),
     total: totalPrecio(),
-    agregar: (id, cantidad) => {
-      agregarAlCarrito(id, cantidad)
+    // Recibe el producto completo para guardar nombre y precio en el carrito
+    agregar: (producto, cantidad) => {
+      agregarAlCarrito(producto, cantidad)
       sincronizar()
     },
     cambiarCantidad: (id, cantidad) => {

@@ -1,71 +1,72 @@
 import { screen, fireEvent } from '@testing-library/react'
 import AdminUsuarios from './AdminUsuarios'
-import { renderConProviders } from '../../test-utils'
+import { renderConProviders, esperarQue } from '../../test-utils'
 import { iniciarSesion } from '../../services/authService'
-import { obtenerUsuarioPorRun } from '../../services/usuariosService'
+import { instalarApiFalsa, bd } from '../../test-api'
 
-// Filas de datos de la tabla (se descuenta la fila del encabezado)
 const contarFilas = () => screen.getAllByRole('row').length - 1
+
+async function dibujar() {
+  await iniciarSesion('admin@duoc.cl', 'admin123')
+  renderConProviders(<AdminUsuarios />)
+  await screen.findByText('Admin HuertoHogar')
+}
 
 describe('AdminUsuarios', () => {
   beforeEach(() => {
-    localStorage.clear()
-    iniciarSesion('admin@duoc.cl', 'admin123')
+    instalarApiFalsa()
   })
 
-  it('lista los 3 usuarios con su nombre completo y su correo', () => {
-    renderConProviders(<AdminUsuarios />)
+  it('lista los 3 usuarios del backend con su nombre completo y su correo', async () => {
+    await dibujar()
     expect(contarFilas()).toBe(3)
-    expect(screen.getByText('Admin HuertoHogar')).toBeTruthy()
     expect(screen.getByText('Vendedor Demo')).toBeTruthy()
     expect(screen.getByText('cliente@gmail.com')).toBeTruthy()
   })
 
-  it('muestra el enlace "Nuevo usuario"', () => {
-    renderConProviders(<AdminUsuarios />)
-    expect(screen.getByRole('link', { name: 'Nuevo usuario' }).getAttribute('href')).toBe(
-      '/admin/usuarios/nuevo'
-    )
+  it('muestra el enlace "Nuevo usuario"', async () => {
+    await dibujar()
+    expect(screen.getByRole('link', { name: 'Nuevo usuario' }).getAttribute('href')).toBe('/admin/usuarios/nuevo')
   })
 
-  it('los enlaces de cada fila usan el RUN del usuario', () => {
-    renderConProviders(<AdminUsuarios />)
+  it('los enlaces de cada fila usan el RUN del usuario', async () => {
+    await dibujar()
     expect(screen.getAllByRole('link', { name: 'Ver' })[0].getAttribute('href')).toBe('/admin/usuarios/111111111')
-    expect(screen.getAllByRole('link', { name: 'Editar' })[1].getAttribute('href')).toBe(
-      '/admin/usuarios/222222222/editar'
-    )
+    expect(screen.getAllByRole('link', { name: 'Editar' })[1].getAttribute('href')).toBe('/admin/usuarios/222222222/editar')
   })
 
-  it('no permite eliminar la propia cuenta, pero sí las demás', () => {
-    renderConProviders(<AdminUsuarios />)
+  it('no permite eliminar la propia cuenta, pero sí las demás', async () => {
+    await dibujar()
     const botones = screen.getAllByRole('button', { name: 'Eliminar' })
-
-    expect(botones[0].disabled).toBe(true) // fila del administrador con sesión
+    expect(botones[0].disabled).toBe(true)
     expect(botones[0].getAttribute('title')).toBe('No puedes eliminar tu propia cuenta')
     expect(botones[1].disabled).toBe(false)
     expect(botones[2].disabled).toBe(false)
   })
 
-  // MOCK: se simula que el usuario acepta el cuadro de confirmación
-  it('al confirmar, elimina al usuario de la lista y del almacenamiento', () => {
+  it('al confirmar, elimina al usuario en el backend y recarga la lista', async () => {
     const confirmar = spyOn(window, 'confirm').and.returnValue(true)
-    renderConProviders(<AdminUsuarios />)
-
+    await dibujar()
     fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar' })[1])
-
     expect(confirmar).toHaveBeenCalledWith('¿Eliminar a Vendedor Demo?')
+    await esperarQue(() => contarFilas() === 2)
     expect(contarFilas()).toBe(2)
-    expect(obtenerUsuarioPorRun('222222222')).toBeNull()
+    expect(bd.usuarios.some((u) => u.run === '222222222')).toBe(false)
   })
 
-  // MOCK: se simula que el usuario cancela
-  it('si se cancela la confirmación, no elimina a nadie', () => {
-    spyOn(window, 'confirm').and.returnValue(false)
-    renderConProviders(<AdminUsuarios />)
-
+  it('si el backend rechaza la eliminación, muestra el motivo', async () => {
+    spyOn(window, 'confirm').and.returnValue(true)
+    await dibujar()
+    bd.falloServidor = true
     fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar' })[1])
+    expect(await screen.findByText('Error interno del servidor')).toBeTruthy()
+  })
 
+  it('si se cancela la confirmación, no elimina a nadie', async () => {
+    spyOn(window, 'confirm').and.returnValue(false)
+    await dibujar()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar' })[1])
     expect(contarFilas()).toBe(3)
-    expect(obtenerUsuarioPorRun('222222222')).not.toBeNull()
+    expect(bd.usuarios.length).toBe(3)
   })
 })

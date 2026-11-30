@@ -1,17 +1,23 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Cargando, MensajeError } from '../components/Cargando'
 import { obtenerProductoPorId } from '../services/productosService'
 import { useCarrito } from '../context/CarritoContext'
+import { useCargar } from '../hooks/useCargar'
 import { formatearPrecio } from '../utils/formatearPrecio'
+import { rutaImagen } from '../utils/rutaBase'
 
 function DetalleProducto() {
   // useParams lee el valor de ":id" desde la dirección (/producto/FR001)
   const { id } = useParams()
-  const producto = obtenerProductoPorId(id)
+  const { datos: producto, cargando, error } = useCargar(() => obtenerProductoPorId(id), [id])
 
   const [cantidad, setCantidad] = useState(1)
   const [mensaje, setMensaje] = useState('')
   const { agregar } = useCarrito()
+
+  if (cargando) return <Cargando />
+  if (error) return <MensajeError mensaje={error} />
 
   if (!producto) {
     return (
@@ -22,10 +28,11 @@ function DetalleProducto() {
     )
   }
 
-  const disponible = producto.precio !== null
+  const tienePrecio = producto.precio !== null
+  const disponible = tienePrecio && producto.stock > 0
 
   const manejarAgregar = () => {
-    agregar(producto.id, cantidad)
+    agregar(producto, cantidad)
     setMensaje(`${cantidad} x ${producto.nombre} agregado al carrito`)
     setCantidad(1)
   }
@@ -41,7 +48,7 @@ function DetalleProducto() {
 
       <div className="row g-4">
         <div className="col-12 col-md-6">
-          <img src={producto.imagen} alt={producto.nombre} className="img-fluid rounded shadow-sm" />
+          <img src={rutaImagen(producto.imagen)} alt={producto.nombre} className="img-fluid rounded shadow-sm" />
         </div>
 
         <div className="col-12 col-md-6">
@@ -49,7 +56,7 @@ function DetalleProducto() {
           <h1 className="h3">{producto.nombre}</h1>
           <p>{producto.descripcion}</p>
 
-          {disponible ? (
+          {tienePrecio ? (
             <>
               <p className="h4">
                 {formatearPrecio(producto.precio)} <small className="text-muted fs-6">/ {producto.unidad}</small>
@@ -64,6 +71,7 @@ function DetalleProducto() {
             <input
               type="number"
               min="1"
+              max={producto.stock || undefined}
               className="form-control"
               style={{ maxWidth: '90px' }}
               value={cantidad}

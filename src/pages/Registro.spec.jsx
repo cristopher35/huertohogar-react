@@ -1,7 +1,9 @@
 import { screen, fireEvent } from '@testing-library/react'
 import Registro from './Registro'
 import { renderConProviders } from '../test-utils'
-import { obtenerUsuarioPorCorreo } from '../services/usuariosService'
+import { instalarApiFalsa, bd, llamadas } from '../test-api'
+
+const buscarEnBd = (correo) => bd.usuarios.find((u) => u.correo === correo) || null
 
 // Escribe en un campo buscándolo por su etiqueta, como lo haría una persona
 function escribir(etiqueta, valor) {
@@ -31,7 +33,7 @@ function enviar() {
 
 describe('Registro', () => {
   beforeEach(() => {
-    localStorage.clear()
+    instalarApiFalsa()
   })
 
   it('la comuna está desactivada hasta elegir una región', () => {
@@ -69,7 +71,8 @@ describe('Registro', () => {
     expect(screen.getByText('Nombre requerido (máximo 50 caracteres).')).toBeTruthy()
     expect(screen.getByText('Selecciona una región.')).toBeTruthy()
     expect(screen.getByLabelText('Nombre').classList.contains('is-invalid')).toBe(true)
-    expect(obtenerUsuarioPorCorreo('ana@gmail.com')).toBeNull()
+    expect(buscarEnBd('ana@gmail.com')).toBeNull()
+    expect(window.fetch).not.toHaveBeenCalled()
   })
 
   it('detecta contraseñas que no coinciden', () => {
@@ -79,27 +82,37 @@ describe('Registro', () => {
     expect(screen.getByText('Las contraseñas no coinciden.')).toBeTruthy()
   })
 
-  it('rechaza un RUN que ya está registrado', () => {
+  it('si el backend responde que el RUN ya existe (409), lo muestra en el campo RUN', async () => {
     renderConProviders(<Registro />)
     completarFormulario({ 'RUN (sin puntos ni guion)': '111111111' })
     enviar()
-    expect(screen.getByText('Este RUN ya está registrado.')).toBeTruthy()
+    expect(await screen.findByText('Este RUN ya está registrado.')).toBeTruthy()
+    expect(screen.getByLabelText('RUN (sin puntos ni guion)').classList.contains('is-invalid')).toBe(true)
   })
 
-  it('rechaza un correo que ya está registrado', () => {
+  it('si el backend responde que el correo ya existe (409), lo muestra en el campo Correo', async () => {
     renderConProviders(<Registro />)
     completarFormulario({ Correo: 'admin@duoc.cl' })
     enviar()
-    expect(screen.getByText('Este correo ya está registrado.')).toBeTruthy()
+    expect(await screen.findByText('Este correo ya está registrado.')).toBeTruthy()
   })
 
-  it('con datos válidos registra un cliente, muestra el éxito y limpia el formulario', () => {
+  it('otros errores del servidor se muestran arriba del formulario', async () => {
+    bd.falloServidor = true
+    renderConProviders(<Registro />)
+    completarFormulario()
+    enviar()
+    expect(await screen.findByText('Error interno del servidor')).toBeTruthy()
+  })
+
+  it('con datos válidos registra un cliente, muestra el éxito y limpia el formulario', async () => {
     renderConProviders(<Registro />)
     completarFormulario()
     enviar()
 
-    expect(screen.getByText(/Registro exitoso/)).toBeTruthy()
-    expect(obtenerUsuarioPorCorreo('ana@gmail.com').tipo).toBe('Cliente')
+    expect(await screen.findByText(/Registro exitoso/)).toBeTruthy()
+    expect(buscarEnBd('ana@gmail.com').tipo).toBe('Cliente')
+    expect(llamadas[0].cuerpo.run).toBe('123456785') // se envía sin puntos ni guion
     expect(screen.getByLabelText('Nombre').value).toBe('')
   })
 })

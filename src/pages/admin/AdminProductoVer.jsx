@@ -1,12 +1,18 @@
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { Cargando, MensajeError } from '../../components/Cargando'
 import { obtenerProductoPorId } from '../../services/productosService'
+import { useCargar } from '../../hooks/useCargar'
 import { formatearPrecio } from '../../utils/formatearPrecio'
+import { rutaImagen } from '../../utils/rutaBase'
 
 function AdminProductoVer() {
   const { id } = useParams()
   const { sesion } = useAuth()
-  const producto = obtenerProductoPorId(id)
+  const { datos: producto, cargando, error } = useCargar(() => obtenerProductoPorId(id), [id])
+
+  if (cargando) return <Cargando />
+  if (error) return <MensajeError mensaje={error} />
 
   if (!producto) {
     return (
@@ -27,7 +33,7 @@ function AdminProductoVer() {
       <h1 className="h3 mb-3">{producto.nombre}</h1>
       <div className="row g-4">
         <div className="col-12 col-md-5">
-          <img src={producto.imagen} alt={producto.nombre} className="img-fluid rounded shadow-sm" />
+          <img src={rutaImagen(producto.imagen)} alt={producto.nombre} className="img-fluid rounded shadow-sm" />
         </div>
         <div className="col-12 col-md-7">
           <dl className="row">

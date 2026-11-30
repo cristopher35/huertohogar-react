@@ -26,6 +26,7 @@ function AdminLayout() {
             <nav className="nav nav-pills flex-column">
               <NavLink to="/admin" end className={claseEnlace}>Inicio</NavLink>
               <NavLink to="/admin/productos" className={claseEnlace}>Productos</NavLink>
+              <NavLink to="/admin/ordenes" className={claseEnlace}>Órdenes</NavLink>
               {sesion.tipo === 'Administrador' && (
                 <NavLink to="/admin/usuarios" className={claseEnlace}>Usuarios</NavLink>
               )}
